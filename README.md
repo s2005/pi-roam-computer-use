@@ -178,8 +178,8 @@ The driver took 5 to 9 % of one processor core meanwhile.
 
 ## What it can't do
 
-- **Tested on macOS 26.4 on Apple silicon, and in part on macOS 13.7.8 on an Intel Mac**: there reading a window, its
-  picture and the live view. It is built for macOS 13 and newer, but the driver downloaded so far (`driver-v7`) needs
+- **Tested on macOS 26.4 on Apple silicon, and in part on macOS 13.7.8 on an Intel Mac**: there the driver's own
+  tests, pressing in Calculator behind another window, the live view and a click from afar. It is built for macOS 13 and newer, but the driver downloaded so far (`driver-v7`) needs
   macOS 14: on 13 build your own (see Develop) and name it with `MAC_CU_DRIVER_MACOS`. It uses functions of macOS that Apple does not document, so any macOS update may break parts of it.
 - **Shortcuts for the front window** (cmd+S, cmd+B) are disabled by most apps while they are behind. Setting a field's text
   works, saving a document may not.
