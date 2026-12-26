@@ -147,6 +147,17 @@ private func newEncoder(_ type: CMVideoCodecType, width: Int, height: Int) -> VT
 	return nil
 }
 
+/// How many pixels the display at `area` has per point. macOS 13's filters don't know, though the SDK lets them be asked:
+/// asking one ends the process.
+private func pixelsPerPoint(_ filter: SCContentFilter, _ area: CGRect) -> CGFloat {
+	if #available(macOS 14.0, *) { return CGFloat(filter.pointPixelScale) }
+	var display = CGMainDisplayID()
+	var count: UInt32 = 0
+	CGGetDisplaysWithPoint(CGPoint(x: area.midX, y: area.midY), 1, &display, &count)
+	guard let mode = CGDisplayCopyDisplayMode(display), mode.width > 0 else { return 1 }
+	return CGFloat(mode.pixelWidth) / CGFloat(mode.width)
+}
+
 /// The display a request wants to see, and where that is on the screen, in points.
 private func source(_ request: Request) throws -> (SCContentFilter, CGRect) {
 	let content = try insisting {
@@ -363,7 +374,7 @@ final class View: NSObject, SCStreamOutput, SCStreamDelegate {
 
 	/// Takes the size for a viewer of `width` by `height` pixels: an eighth of the full size or more of them.
 	private func size(_ width: Int, _ height: Int) {
-		let scale = CGFloat(filter.pointPixelScale)
+		let scale = pixelsPerPoint(filter, area)
 		let full = CGSize(width: area.width * scale, height: area.height * scale)
 		let fits = width > 0 && height > 0 ? min(CGFloat(width) / full.width, CGFloat(height) / full.height) : 1
 		let part = min(max((fits * 8).rounded(.up) / 8, 0.25), 1)
