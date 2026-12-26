@@ -178,8 +178,9 @@ The driver took 5 to 9 % of one processor core meanwhile.
 
 ## What it can't do
 
-- **Tested on macOS 26.4 on Apple silicon only.** It is built for macOS 14 and newer; the Intel half ran under Rosetta, not
-  on an Intel Mac. It uses functions of macOS that Apple does not document, so any macOS update may break parts of it.
+- **Tested on macOS 26.4 on Apple silicon, and in part on macOS 13.7.8 on an Intel Mac**: there reading a window, its
+  picture and the live view. It is built for macOS 13 and newer, but the driver downloaded so far (`driver-v7`) needs
+  macOS 14: on 13 build your own (see Develop) and name it with `MAC_CU_DRIVER_MACOS`. It uses functions of macOS that Apple does not document, so any macOS update may break parts of it.
 - **Shortcuts for the front window** (cmd+S, cmd+B) are disabled by most apps while they are behind. Setting a field's text
   works, saving a document may not.
 - **A window that was never in front** may take no keys, Electron apps' above all. Replacing a field's text works there.
