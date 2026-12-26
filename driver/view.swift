@@ -382,7 +382,7 @@ final class View: NSObject, SCStreamOutput, SCStreamDelegate {
 		configuration.queueDepth = 6
 		configuration.showsCursor = true
 		configuration.scalesToFit = true
-		configuration.ignoreShadowsSingleWindow = true
+		configuration.leaveOutShadow()
 		return configuration
 	}
 

@@ -5,7 +5,7 @@
 #   scripts/build-driver.sh
 set -eu
 cd "$(dirname "$0")/../driver"
-minimum=14.0
+minimum=13.0
 name=computer-use-driver-macos
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

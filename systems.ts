@@ -34,7 +34,7 @@ export type SystemFound =
 	| { readonly kind: "none"; readonly why: (name: string) => SaidError };
 
 /** The lowest macOS the driver is built for (`scripts/build-driver.sh`). */
-export const MINIMUM_MACOS = "14.0";
+export const MINIMUM_MACOS = "13.0";
 
 const macos: System = {
 	name: "macos",

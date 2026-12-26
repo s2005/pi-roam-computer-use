@@ -21,12 +21,17 @@ func insisting<T>(_ work: () throws -> T) throws -> T {
 	}
 }
 
+/// What a task leaves for who waits for it: written before the semaphore is signalled, read after.
+private final class Outcome<T>: @unchecked Sendable {
+	var result: Result<T, Error> = .failure(Failure("failed", "no answer from macOS in time"))
+}
+
 /// Runs `work` and waits for it: requests run one after the other.
 func waitFor<T>(_ work: @escaping () async throws -> T) throws -> T {
 	let done = DispatchSemaphore(value: 0)
-	var result: Result<T, Error> = .failure(Failure("failed", "no answer from macOS in time"))
+	let outcome = Outcome<T>()
 	let task = Task {
-		do { result = .success(try await work()) } catch { result = .failure(error) }
+		do { outcome.result = .success(try await work()) } catch { outcome.result = .failure(error) }
 		done.signal()
 	}
 	if done.wait(timeout: .now() + .seconds(patience)) == .timedOut {
@@ -34,7 +39,7 @@ func waitFor<T>(_ work: @escaping () async throws -> T) throws -> T {
 		throw NoAnswer()
 	}
 	unanswered = 0
-	return try result.get()
+	return try outcome.result.get()
 }
 
 /// How often in a row macOS's capture gave no answer.
@@ -60,6 +65,35 @@ func capturable(_ window: Window) throws -> SCWindow {
 	return found
 }
 
+extension SCStreamConfiguration {
+	/// Leaves a window's shadow out of its picture. macOS 13 can't be told; its pictures of windows are not taken by this.
+	func leaveOutShadow() {
+		if #available(macOS 14.0, *) { ignoreShadowsSingleWindow = true }
+	}
+}
+
+/// `part` of the window as macOS 13 gives it, which has no single pictures by ScreenCaptureKit; `width` by `height` pixels.
+private func olderPicture(of window: Window, _ part: CGRect, width: Int, height: Int) throws -> CGImage {
+	guard
+		let whole = CGWindowListCreateImage(
+			.null, .optionIncludingWindow, window.id, [.boundsIgnoreFraming, .bestResolution]),
+		whole.width > 1, whole.height > 1
+	else { throw Failure("failed", "macOS gave no picture of this window") }
+	let across = CGFloat(whole.width) / window.frame.width
+	let down = CGFloat(whole.height) / window.frame.height
+	let pixels = CGRect(x: part.minX * across, y: part.minY * down, width: part.width * across, height: part.height * down)
+	guard
+		let cut = whole.cropping(to: pixels.integral), let colors = CGColorSpace(name: CGColorSpace.sRGB),
+		let canvas = CGContext(
+			data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: colors,
+			bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+	else { throw Failure("failed", "no memory for a picture of this window") }
+	canvas.interpolationQuality = .high
+	canvas.draw(cut, in: CGRect(x: 0, y: 0, width: width, height: height))
+	guard let image = canvas.makeImage() else { throw Failure("failed", "no memory for a picture of this window") }
+	return image
+}
+
 /// The longest edge a model takes without scaling a picture down itself.
 private let longestEdge = 1568
 
@@ -81,10 +115,13 @@ func picture(of target: Target, _ request: Request) throws -> (fields: Fields, b
 	configuration.width = Int((part.width * scale).rounded())
 	configuration.height = Int((part.height * scale).rounded())
 	configuration.showsCursor = false
-	configuration.ignoreShadowsSingleWindow = true
+	configuration.leaveOutShadow()
 	configuration.scalesToFit = true
-	let take = {
+	let take = { () throws -> CGImage in
 		if screenLocked() { throw lockedMeanwhile() }
+		guard #available(macOS 14.0, *) else {
+			return try olderPicture(of: window, part, width: configuration.width, height: configuration.height)
+		}
 		let filter = SCContentFilter(desktopIndependentWindow: try capturable(window))
 		// A window that belongs to another, as a list of suggestions, is given with that one around it: its own part of that.
 		let given = filter.contentRect
@@ -116,14 +153,21 @@ func picture(of target: Target, _ request: Request) throws -> (fields: Fields, b
 
 /// The window as it looks now, small: only to tell whether it changes. Nothing where no picture can be had.
 func glance(_ target: Target) -> Data? {
-	guard (try? needScreenRecording()) != nil, !screenLocked(), let window = try? capturable(target.window) else { return nil }
+	guard (try? needScreenRecording()) != nil, !screenLocked() else { return nil }
 	let frame = target.window.frame
 	let scale = min(1, 640 / max(frame.width, frame.height))
+	guard #available(macOS 14.0, *) else {
+		let image = try? olderPicture(
+			of: target.window, CGRect(origin: .zero, size: frame.size),
+			width: max(1, Int(frame.width * scale)), height: max(1, Int(frame.height * scale)))
+		return image?.dataProvider?.data as Data?
+	}
+	guard let window = try? capturable(target.window) else { return nil }
 	let configuration = SCStreamConfiguration()
 	configuration.width = max(1, Int(frame.width * scale))
 	configuration.height = max(1, Int(frame.height * scale))
 	configuration.showsCursor = false
-	configuration.ignoreShadowsSingleWindow = true
+	configuration.leaveOutShadow()
 	let image = try? waitFor {
 		try await SCScreenshotManager.captureImage(
 			contentFilter: SCContentFilter(desktopIndependentWindow: window), configuration: configuration)

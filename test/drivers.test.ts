@@ -75,8 +75,8 @@ describe("a machine that is no Mac", () => {
 	});
 
 	it("is refused with both versions when its macOS is too old", async () => {
-		uname = "Darwin\n13.6.1";
-		await assert.rejects(drivers.driver(mac(), "old-mac", context), /old-mac runs macOS 13\.6\.1: .* 14\.0 or newer/);
+		uname = "Darwin\n12.7.6";
+		await assert.rejects(drivers.driver(mac(), "old-mac", context), /old-mac runs macOS 12\.7\.6: .* 13\.0 or newer/);
 	});
 });
 
