@@ -99,7 +99,11 @@ func closeMenus(_ target: Target, after wait: TimeInterval = 0) -> Bool {
 		let last = Date(timeIntervalSinceNow: 0.15)
 		while menuIsOpen(target.pid), Date() < last { usleep(5_000) }
 	}
-	return !menuIsOpen(target.pid)
+	guard !menuIsOpen(target.pid) else { return false }
+	// The keyboard comes back a moment after the menu is gone: up to 21 ms were seen on macOS 13.
+	let back = Date(timeIntervalSinceNow: 0.3)
+	while keyboardOwner() == target.pid, !target.inFront, Date() < back { usleep(5_000) }
+	return true
 }
 
 /// Takes an item of a menu drawn in the page itself, which opens no window and leaves the keyboard alone.
